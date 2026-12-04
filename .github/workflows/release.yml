@@ -39,7 +39,7 @@ jobs:
       - name: Test release regressions
         run: node --test scripts/release-regressions.test.js
       - name: Build app for signing on the release Mac
-        run: npm run build -- --target ${{ matrix.target }} --bundles app -- --locked
+        run: npm run build -- --target ${{ matrix.target }} --bundles app --no-sign -- --locked
       - name: Package app preserving permissions and symlinks
         run: |
           /usr/bin/ditto -c -k --sequesterRsrc --keepParent \

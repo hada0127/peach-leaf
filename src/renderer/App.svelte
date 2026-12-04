@@ -1,12 +1,18 @@
 <script lang="ts">
   /// <reference types="svelte" />
-  import { onMount } from 'svelte';
+  import { onMount, onDestroy } from 'svelte';
+  import { invoke } from '@tauri-apps/api/core';
   import { getCurrentWindow } from '@tauri-apps/api/window';
   import { listen } from '@tauri-apps/api/event';
   import Sticker from './components/Sticker.svelte';
   import ColorPicker from './components/ColorPicker.svelte';
   import type { StickerData } from './lib/tauri';
 
+  let quitting = $state(false);
+  let quitError = $state('');
+  let sticker = $state<{ flushPendingNote: () => Promise<void> }>();
+  let unlistenQuit: (() => void) | undefined;
+  let unlistenCancelQuit: (() => void) | undefined;
   let windowLabel = $state('');
   let isColorPicker = $state(false);
   let isInitialized = $state(false);
@@ -15,6 +21,20 @@
   let initializationError = $state('');
 
   onMount(async () => {
+    unlistenCancelQuit = await listen('cancel-quit', () => { quitting = false; });
+    unlistenQuit = await listen<number>('prepare-quit', async ({ payload: generation }) => {
+      quitting = true;
+      quitError = '';
+      try {
+        // 초기화에 실패한 창에는 저장할 편집 내용이 없습니다.
+        await sticker?.flushPendingNote();
+        await invoke('note_ready_to_quit', { generation, saved: true });
+      } catch (error) {
+        quitting = false;
+        quitError = `Could not quit: ${String(error)}`;
+        await invoke('note_ready_to_quit', { generation, saved: false });
+      }
+    });
     const currentWindow = getCurrentWindow();
     windowLabel = currentWindow.label;
     isColorPicker = windowLabel === 'color-picker';
@@ -24,7 +44,6 @@
     // Try to fetch saved window data from backend
     if (!isColorPicker) {
       try {
-        const { invoke } = await import('@tauri-apps/api/core');
         const savedData = await invoke<StickerData | null>('get_window_data', { windowLabel });
 
         if (savedData) {
@@ -58,8 +77,13 @@
 
     isInitialized = true;
   });
+  onDestroy(() => {
+    unlistenQuit?.();
+    unlistenCancelQuit?.();
+  });
 </script>
 
+{#if quitError}<div role="alert">{quitError}</div>{/if}
 {#if initializationError}
   <div class="loading" role="alert">{initializationError}</div>
 {:else if !isInitialized}
@@ -67,7 +91,7 @@
 {:else if isColorPicker}
   <ColorPicker />
 {:else if stickerData}
-  <Sticker data={stickerData} />
+  <Sticker bind:this={sticker} data={stickerData} {quitting} />
 {:else}
   <div class="loading">Loading sticker data...</div>
 {/if}

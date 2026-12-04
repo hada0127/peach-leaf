@@ -9,6 +9,7 @@
   import type { EditorView } from '@codemirror/view';
 
   interface Props {
+    quitting?: boolean;
     data: {
       id: string;
       filePath: string;
@@ -19,7 +20,7 @@
     };
   }
 
-  let { data }: Props = $props();
+  let { data, quitting = false }: Props = $props();
 
   let content = $state('');
   let mode = $state<'edit' | 'preview'>(data.mode);
@@ -27,7 +28,6 @@
   let textColor = $state(data.textColor);
   let fontSize = $state(data.fontSize || 14);
   let editorView: EditorView | null = null;
-  let quitting = $state(false);
   let saveError = $state('');
   let loaded = $state(false);
   const noteSaver = createNoteSaver(
@@ -74,6 +74,15 @@
     } catch (error) {
       console.error('[Sticker] Failed to load file:', error);
       saveError = `Could not load note: ${String(error)}`;
+    }
+  }
+
+  export async function flushPendingNote() {
+    try {
+      await noteSaver.flush();
+    } catch (error) {
+      saveError = `Could not save before quitting: ${String(error)}`;
+      throw error;
     }
   }
 
@@ -214,7 +223,8 @@
       const currentWindow = getCurrentWindow();
       await currentWindow.close();
     } catch (error) {
-      console.error('Failed to close window:', error);
+      noteSaver.schedule(content);
+      saveError = `Could not close note: ${String(error)}`;
     }
   }
 
@@ -477,8 +487,6 @@
     }
   }
 
-  let unlistenQuit: (() => void) | null = null;
-  let unlistenCancelQuit: (() => void) | null = null;
   let unlistenMenu: (() => void) | null = null;
   let unlistenColorSelected: (() => void) | null = null;
   let unlistenCloseNote: (() => void) | null = null;
@@ -502,19 +510,6 @@
 
     console.log(`[${data.id}] Window label: ${windowLabel}`);
     console.log(`[${data.id}] Initial data:`, data);
-
-    unlistenCancelQuit = await listen('cancel-quit', () => { quitting = false; });
-    unlistenQuit = await listen<number>('prepare-quit', async ({ payload: generation }) => {
-      quitting = true;
-      try {
-        await noteSaver.flush();
-        await invoke('note_ready_to_quit', { generation, saved: true });
-      } catch (error) {
-        saveError = `Could not save before quitting: ${String(error)}`;
-        quitting = false;
-        await invoke('note_ready_to_quit', { generation, saved: false });
-      }
-    });
 
     // Tauri 메뉴 이벤트 리스닝 - 윈도우별 이벤트 사용
     unlistenMenu = await listen(`menu_${windowLabel}`, (event) => {
@@ -621,8 +616,6 @@
     window.removeEventListener('keydown', handleKeydown);
     window.removeEventListener('keyup', handleKeyup);
     window.removeEventListener('blur', handleWindowBlur);
-    if (unlistenQuit) unlistenQuit();
-    if (unlistenCancelQuit) unlistenCancelQuit();
     if (unlistenMenu) unlistenMenu();
     if (unlistenColorSelected) unlistenColorSelected();
     if (unlistenCloseNote) unlistenCloseNote();

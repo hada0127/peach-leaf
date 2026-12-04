@@ -13,6 +13,7 @@ Never export its signing key, certificate or notarization credentials to Linux o
 2. Review and commit the changes. Push the reviewed revision and run **Build release
    candidates** for that revision. Tags also trigger candidate builds, never publication.
 3. Confirm both target jobs succeeded and record the run URL and exact commit.
+   The build uses `--no-sign`; Developer ID signing happens only on the hada Mac.
    Download their unsigned ZIP artifacts. They are intermediate inputs, not releases.
    `npm run build` no longer overwrites signatures with an ad-hoc signature.
 

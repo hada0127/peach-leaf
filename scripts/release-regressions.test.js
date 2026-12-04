@@ -74,3 +74,18 @@ test('confirmed note deletion cancels a pending autosave', async () => {
   await saver.flush();
   assert.deepEqual(writes, []);
 });
+
+test('failed deletion requeues pending edits for quit flush', async () => {
+  const writes = [];
+  const saver = createNoteSaver(async content => { writes.push(content); }, assert.fail);
+  const content = 'unsaved edit';
+  saver.schedule(content);
+  await saver.cancel();
+  try {
+    await Promise.reject(new Error('permission denied'));
+  } catch {
+    saver.schedule(content);
+  }
+  await saver.flush();
+  assert.deepEqual(writes, [content]);
+});
