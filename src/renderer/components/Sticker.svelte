@@ -166,7 +166,7 @@
   }
 
   async function handleClose() {
-    if (quitting) return;
+    if (quitting || !loaded) return;
     try {
       console.log(`[${data.id}] handleClose called`);
       console.log(`[${data.id}] raw content:`, JSON.stringify(content));
@@ -223,7 +223,7 @@
       const currentWindow = getCurrentWindow();
       await currentWindow.close();
     } catch (error) {
-      noteSaver.schedule(content);
+      if (loaded) noteSaver.schedule(content);
       saveError = `Could not close note: ${String(error)}`;
     }
   }
