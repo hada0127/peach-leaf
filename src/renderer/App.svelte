@@ -11,18 +11,8 @@
   let isColorPicker = $state(false);
   let isInitialized = $state(false);
 
-  // Svelte 5: Initialize state directly with default data
-  let stickerData = $state<StickerData>({
-    id: 'test',
-    filePath: '/tmp/test.md',
-    x: 100,
-    y: 100,
-    width: 400,
-    height: 300,
-    backgroundColor: '#FEFCE8',
-    textColor: '#333333',
-    mode: 'edit'
-  });
+  let stickerData = $state<StickerData | null>(null);
+  let initializationError = $state('');
 
   onMount(async () => {
     const currentWindow = getCurrentWindow();
@@ -35,7 +25,7 @@
     if (!isColorPicker) {
       try {
         const { invoke } = await import('@tauri-apps/api/core');
-        const savedData = await invoke('get_window_data', { windowLabel });
+        const savedData = await invoke<StickerData | null>('get_window_data', { windowLabel });
 
         if (savedData) {
           console.log('[App.svelte] Found saved data for window:', windowLabel, savedData);
@@ -59,16 +49,10 @@
           console.log('[App.svelte] stickerData.filePath:', stickerData.filePath);
           console.log('[App.svelte] stickerData.fontSize:', stickerData.fontSize);
         } else {
-          console.log('[App.svelte] No saved data found, using default');
-          // For new windows, update the filePath to use permanent directory
-          const timestamp = Date.now();
-          const newId = windowLabel === 'main' ? 'main' : `note-${timestamp}`;
-          stickerData.filePath = `/Users/tarucy/.peach-leaf/notes/${newId}.md`;
-          stickerData.id = newId;
-          console.log('[App.svelte] Created new window with file path:', stickerData.filePath);
+          throw new Error('Note metadata is unavailable. Please reopen PeachLeaf.');
         }
       } catch (error) {
-        console.error('[App.svelte] Failed to fetch window data:', error);
+        initializationError = String(error);
       }
     }
 
@@ -76,7 +60,9 @@
   });
 </script>
 
-{#if !isInitialized}
+{#if initializationError}
+  <div class="loading" role="alert">{initializationError}</div>
+{:else if !isInitialized}
   <div class="loading">Loading...</div>
 {:else if isColorPicker}
   <ColorPicker />

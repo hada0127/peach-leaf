@@ -1,5 +1,6 @@
 <script lang="ts">
   import { marked } from 'marked';
+  import { sanitizeMarkdown } from '../lib/sanitize-markdown.js';
   import { invoke } from '@tauri-apps/api/core';
 
   interface Props {
@@ -65,11 +66,7 @@
     const renderer = new marked.Renderer();
     const originalImage = renderer.image.bind(renderer);
 
-    renderer.image = (args) => {
-      const href = typeof args === 'object' ? args.href : args;
-      const title = typeof args === 'object' ? args.title : '';
-      const text = typeof args === 'object' ? args.text : '';
-
+    renderer.image = (href, title, text) => {
       // If it's a relative path starting with ./ and we have it cached
       if (href && href.startsWith('./')) {
         const cachedDataUrl = imageCache.get(href);
@@ -93,10 +90,10 @@
       }
 
       // For other images (http/https), use original renderer
-      return originalImage({ href, title, text });
+      return originalImage(href, title, text);
     };
 
-    return marked(content, { breaks: true, gfm: true, renderer });
+    return sanitizeMarkdown(marked(content, { breaks: true, gfm: true, renderer }) as string);
   });
 </script>
 

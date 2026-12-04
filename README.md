@@ -56,46 +56,15 @@ PeachLeaf is a native macOS application that brings the simplicity of sticky not
 
 ## Installation
 
-### macOS Security Notice
+Download a DMG for your Mac from [Releases](https://github.com/hada0127/peach-leaf/releases). Check the release notes for the architectures offered and the signing/notarization status of that specific version; older releases are not notarized.
 
-When you first download and open PeachLeaf, macOS may display a security warning. This is normal for apps distributed outside the Mac App Store.
+1. Choose `aarch64` for Apple Silicon or `x64` for Intel when available.
+2. Open the DMG and drag PeachLeaf into Applications.
+3. Open PeachLeaf from Applications. macOS may ask you to confirm opening a downloaded app.
 
-**If you see "damaged" or "corrupted" error:**
+For releases that include `SHA256SUMS`, verify the downloaded DMG using `shasum -a 256` and compare it with the matching entry.
 
-This happens because the app is not notarized by Apple. Use this command to bypass Gatekeeper:
-
-```bash
-# After copying app to Applications folder:
-sudo xattr -rd com.apple.quarantine /Applications/PeachLeaf.app
-sudo codesign --force --deep --sign - /Applications/PeachLeaf.app
-```
-
-Or disable Gatekeeper temporarily (not recommended):
-```bash
-sudo spctl --master-disable
-# Open PeachLeaf.app once, then re-enable:
-sudo spctl --master-enable
-```
-
-**If you see "unidentified developer" warning:**
-
-**Method 1: Right-click to open (Recommended)**
-1. Right-click (or Control-click) on PeachLeaf.app
-2. Select "Open" from the menu
-3. Click "Open" in the dialog that appears
-
-**Method 2: System Settings**
-1. Try to open PeachLeaf normally (it will be blocked)
-2. Go to System Settings → Privacy & Security
-3. Scroll down to find "PeachLeaf was blocked"
-4. Click "Open Anyway"
-
-**Method 3: Terminal command**
-```bash
-xattr -cr /Applications/PeachLeaf.app
-```
-
-After using any of these methods once, PeachLeaf will open normally in the future.
+If macOS blocks the app or reports damage, stop and check the release notes or [report the issue](https://github.com/hada0127/peach-leaf/issues). Do not remove quarantine, replace the signature, or disable Gatekeeper.
 
 ## Usage
 
@@ -184,7 +153,7 @@ More text.
 
 ### App Won't Launch
 - Check macOS version (requires macOS 10.15+)
-- Verify app is not in quarantine: `xattr -d com.apple.quarantine /path/to/PeachLeaf.app`
+- Download the DMG again from the official release and check its checksum and release notes.
 
 ## Technology Stack
 

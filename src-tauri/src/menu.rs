@@ -149,21 +149,12 @@ pub fn setup_menu_handler(app: &tauri::AppHandle) {
 
         println!("Menu clicked: {}", menu_id);
 
-        // Handle quit_app: just quit (state is saved on every change)
         if menu_id == "quit_app" {
-            println!("Handling quit_app in backend");
-
-            // Close all windows
-            let windows: Vec<_> = app.webview_windows().keys().map(|k| k.to_string()).collect();
-            for label in windows {
-                if let Some(window) = app.get_webview_window(&label) {
-                    let _ = window.close();
-                }
-            }
-
-            // Exit the app
-            std::process::exit(0);
+            crate::shutdown::request_quit(app);
+            return;
         }
+
+        if crate::shutdown::is_pending() { return; }
 
         // Handle new_note in backend to avoid duplicate creation
         if menu_id == "new_note" {

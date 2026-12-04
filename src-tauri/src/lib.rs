@@ -5,6 +5,7 @@ mod models;
 mod state;
 mod commands;
 mod menu;
+mod shutdown;
 mod window_manager;
 
 // Re-export for external use if needed
@@ -16,6 +17,7 @@ pub fn run() {
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
+            shutdown::note_ready_to_quit,
             commands::file::read_file,
             commands::file::write_file,
             commands::file::select_file,
@@ -30,8 +32,6 @@ pub fn run() {
             commands::window::update_window_metadata,
             commands::window::on_window_focus,
             commands::image::save_pasted_image,
-            commands::image::delete_image,
-            commands::image::cleanup_note_images,
             commands::image::read_clipboard_image,
             commands::image::read_image_as_data_url
         ])
@@ -44,11 +44,6 @@ pub fn run() {
             let app_handle = app.app_handle();
             match state::load_app_state() {
                 Ok(state) => {
-                    // Clean up orphaned note files before restoring windows
-                    if let Err(e) = state::cleanup_orphaned_notes(&state) {
-                        eprintln!("Failed to cleanup orphaned notes: {}", e);
-                    }
-
                     if state.windows.is_empty() {
                         println!("No saved windows, creating default window");
                         if let Err(e) = window_manager::create_main_window(&app_handle) {
@@ -79,8 +74,13 @@ pub fn run() {
         .run(|app_handle, event| {
             match event {
                 // Prevent app from exiting when all windows are closed
-                RunEvent::ExitRequested { api, .. } => {
-                    api.prevent_exit();
+                RunEvent::ExitRequested { api, code, .. } => {
+                    if !shutdown::is_exiting() {
+                        api.prevent_exit();
+                        if code.is_some() || !app_handle.webview_windows().is_empty() {
+                            shutdown::request_quit(app_handle);
+                        }
+                    }
                 }
                 // Handle files opened from Finder
                 RunEvent::Opened { urls } => {
@@ -99,6 +99,7 @@ pub fn run() {
                 // Save state when a window is destroyed
                 RunEvent::WindowEvent { label, event: window_event, .. } => {
                     if let tauri::WindowEvent::Destroyed = window_event {
+                        if shutdown::is_exiting() { return; }
                         println!("Window {} was destroyed, saving state...", label);
                         let app = app_handle.clone();
                         tauri::async_runtime::spawn(async move {

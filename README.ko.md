@@ -56,46 +56,15 @@ PeachLeaf는 스티커 노트의 단순함과 마크다운의 강력함을 결�
 
 ## 설치
 
-### macOS 보안 안내
+[릴리스](https://github.com/hada0127/peach-leaf/releases)에서 Mac에 맞는 DMG를 다운로드하세요. 해당 버전의 릴리스 노트에서 제공 아키텍처와 서명·공증 상태를 확인하세요. 이전 릴리스는 공증되지 않았습니다.
 
-PeachLeaf를 처음 다운로드하고 열 때, macOS에서 보안 경고를 표시할 수 있습니다. 이는 Mac App Store 외부에서 배포되는 앱에서 나타나는 정상적인 현상입니다.
+1. 제공되는 파일 중 Apple Silicon은 `aarch64`, Intel은 `x64`를 선택합니다.
+2. DMG를 열고 PeachLeaf를 응용 프로그램 폴더로 드래그합니다.
+3. 응용 프로그램에서 PeachLeaf를 엽니다. macOS에서 다운로드한 앱을 열 것인지 확인할 수 있습니다.
 
-**"손상되었습니다" 또는 "파일이 손상되어" 오류가 나타나는 경우:**
+`SHA256SUMS`가 포함된 릴리스는 `shasum -a 256`으로 다운로드한 DMG의 해시를 계산하고 해당 항목과 비교하세요.
 
-이는 앱이 Apple에 의해 공증(notarization)되지 않았기 때문입니다. 다음 명령어로 Gatekeeper를 우회하세요:
-
-```bash
-# 앱을 응용 프로그램 폴더로 복사한 후:
-sudo xattr -rd com.apple.quarantine /Applications/PeachLeaf.app
-sudo codesign --force --deep --sign - /Applications/PeachLeaf.app
-```
-
-또는 Gatekeeper를 일시적으로 비활성화 (권장하지 않음):
-```bash
-sudo spctl --master-disable
-# PeachLeaf.app을 한 번 실행한 후 다시 활성화:
-sudo spctl --master-enable
-```
-
-**"신뢰할 수 없는 개발자" 경고가 나타나는 경우:**
-
-**방법 1: 우클릭으로 열기 (권장)**
-1. PeachLeaf.app을 우클릭 (또는 Control-클릭)
-2. 메뉴에서 "열기" 선택
-3. 나타나는 대화상자에서 "열기" 클릭
-
-**방법 2: 시스템 설정**
-1. PeachLeaf를 정상적으로 열어봅니다 (차단됨)
-2. 시스템 설정 → 개인 정보 보호 및 보안으로 이동
-3. 아래로 스크롤하여 "PeachLeaf가 차단되었습니다" 찾기
-4. "확인 없이 열기" 클릭
-
-**방법 3: 터미널 명령어**
-```bash
-xattr -cr /Applications/PeachLeaf.app
-```
-
-이 방법 중 하나를 한 번 사용하면, 이후부터는 PeachLeaf가 정상적으로 열립니다.
+macOS가 앱을 차단하거나 손상되었다고 표시하면 실행을 중단하고 릴리스 노트를 확인하거나 [이슈를 등록](https://github.com/hada0127/peach-leaf/issues)하세요. 격리를 삭제하거나 서명을 덮어쓰거나 Gatekeeper를 끄지 마세요.
 
 ## 사용법
 
@@ -184,7 +153,7 @@ xattr -cr /Applications/PeachLeaf.app
 
 ### 앱이 실행되지 않음
 - macOS 버전을 확인합니다 (macOS 10.15+ 필요)
-- 앱이 격리 상태가 아닌지 확인합니다: `xattr -d com.apple.quarantine /path/to/PeachLeaf.app`
+- 공식 릴리스에서 DMG를 다시 다운로드하고 체크섬과 릴리스 노트를 확인합니다.
 
 ## 기술 스택
 

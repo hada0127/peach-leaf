@@ -1,50 +1,54 @@
-name: Release
+name: Build release candidates
 
 on:
+  workflow_dispatch:
   push:
     tags:
       - 'v*'
 
+permissions:
+  contents: read
+
 jobs:
-  release:
-    permissions:
-      contents: write
+  build:
     strategy:
       fail-fast: false
       matrix:
-        platform: [macos-latest]
-
-    runs-on: ${{ matrix.platform }}
-
+        include:
+          - target: aarch64-apple-darwin
+            runner: macos-latest
+          - target: x86_64-apple-darwin
+            runner: macos-15-intel
+    runs-on: ${{ matrix.runner }}
+    env:
+      CARGO_BUILD_JOBS: 4
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
-
+          node-version: 22
+          cache: npm
       - name: Install Rust stable
         uses: dtolnay/rust-toolchain@stable
-
-      - name: Install dependencies
-        run: npm install
-
-      - name: Build Tauri app
-        uses: tauri-apps/tauri-action@v0
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          tagName: ${{ github.ref_name }}
-          releaseName: 'PeachLeaf ${{ github.ref_name }}'
-          releaseBody: |
-            ## What's Changed
-
-            See the [CHANGELOG](https://github.com/${{ github.repository }}/blob/main/CHANGELOG.md) for details.
-
-            ## Installation
-
-            Download `PeachLeaf_${{ github.ref_name }}_aarch64.dmg` for Apple Silicon Mac or `PeachLeaf_${{ github.ref_name }}_x64.dmg` for Intel Mac.
-          releaseDraft: false
-          prerelease: false
+          targets: ${{ matrix.target }}
+      - name: Install dependencies
+        run: npm ci
+      - name: Test release regressions
+        run: node --test scripts/release-regressions.test.js
+      - name: Build app for signing on the release Mac
+        run: npm run build -- --target ${{ matrix.target }} --bundles app -- --locked
+      - name: Package app preserving permissions and symlinks
+        run: |
+          /usr/bin/ditto -c -k --sequesterRsrc --keepParent \
+            src-tauri/target/${{ matrix.target }}/release/bundle/macos/PeachLeaf.app \
+            PeachLeaf-${{ matrix.target }}-unsigned.zip
+      - name: Store candidate (never publish as a release)
+        uses: actions/upload-artifact@v4
+        with:
+          name: PeachLeaf-${{ matrix.target }}-unsigned
+          path: PeachLeaf-${{ matrix.target }}-unsigned.zip
+          if-no-files-found: error
+          retention-days: 14

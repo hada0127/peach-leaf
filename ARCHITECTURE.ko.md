@@ -124,7 +124,6 @@ peach-leaf/
 - `ensure_notes_dir()`: 노트 디렉토리 생성 (필요시)
 - `save_app_state()`: 윈도우 상태를 JSON에 저장
 - `load_app_state()`: JSON에서 윈도우 상태 로드
-- `cleanup_orphaned_notes()`: state에 없는 노트 제거
 
 **저장 위치:** `~/.peach-leaf/`
 - `state.json`: 윈도우 위치, 크기, 색상, 모드
@@ -327,7 +326,6 @@ App.svelte
 main.rs::main
   → lib.rs::run
   → state::load_app_state
-  → state::cleanup_orphaned_notes
   → window_manager::restore_window (저장된 각 윈도우에 대해)
   → menu::create_menu
   → menu::setup_menu_handler
@@ -592,10 +590,9 @@ image-{timestamp}.png
   - 모드 변경
   - 윈도우 닫기
 
-### 3. 고아 파일 정리
-- 애플리케이션 시작 시 실행
-- `state.json`에서 참조되지 않는 `.md` 파일 제거
-- 디스크 공간 낭비 방지
+### 3. 노트 보존
+- 시작 시 윈도우 상태에 없는 노트도 삭제하지 않습니다.
+- 이미지 참조 편집 시 첨부 파일을 보존하여 실행 취소가 가능합니다.
 
 ### 4. 모드 전환
 - **편집 모드**: 문법 강조가 있는 CodeMirror 에디터

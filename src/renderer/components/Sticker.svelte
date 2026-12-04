@@ -1,6 +1,8 @@
 <script lang="ts">
   import { onMount, onDestroy } from 'svelte';
   import { listen } from '@tauri-apps/api/event';
+  import { invoke } from '@tauri-apps/api/core';
+  import { createNoteSaver } from '../lib/note-saver.js';
   import MarkdownEditor from './MarkdownEditor.svelte';
   import MarkdownPreview from './MarkdownPreview.svelte';
   import Toolbar from './Toolbar.svelte';
@@ -13,7 +15,7 @@
       backgroundColor: string;
       textColor: string;
       mode: 'edit' | 'preview';
-      fontSize: number;
+      fontSize?: number;
     };
   }
 
@@ -25,7 +27,16 @@
   let textColor = $state(data.textColor);
   let fontSize = $state(data.fontSize || 14);
   let editorView: EditorView | null = null;
-  let saveTimeout: number | null = null;
+  let quitting = $state(false);
+  let saveError = $state('');
+  let loaded = $state(false);
+  const noteSaver = createNoteSaver(
+    async (snapshot: string) => {
+      await invoke('write_file', { filePath: data.filePath, content: snapshot });
+      saveError = '';
+    },
+    (error: unknown) => { saveError = `Could not save note: ${String(error)}`; }
+  );
   let lastMenuEventTime = 0;
   let isProcessingMenuEvent = false;
   let pressedKeys = new Set<string>();
@@ -58,29 +69,16 @@
       const { invoke } = await import('@tauri-apps/api/core');
       const fileContent = await invoke('read_file', { filePath: data.filePath });
       content = fileContent as string;
+      loaded = true;
       console.log('[Sticker] File loaded successfully, content length:', content.length);
     } catch (error) {
       console.error('[Sticker] Failed to load file:', error);
-      content = '';
+      saveError = `Could not load note: ${String(error)}`;
     }
   }
 
-  async function saveFile() {
-    if (saveTimeout) {
-      clearTimeout(saveTimeout);
-    }
-
-    saveTimeout = window.setTimeout(async () => {
-      try {
-        const { invoke } = await import('@tauri-apps/api/core');
-        await invoke('write_file', { filePath: data.filePath, content });
-        // Also save window state after content changes
-        await saveWindowState();
-      } catch (error) {
-        console.error('[Sticker] Failed to save file:', error);
-      }
-      saveTimeout = null;
-    }, 500);
+  function saveFile() {
+    noteSaver.schedule(content);
   }
 
   async function saveWindowState() {
@@ -93,50 +91,9 @@
     }
   }
 
-  let previousImages: string[] = [];
-
-  function extractImagePaths(markdownContent: string): string[] {
-    // Extract image paths from markdown: ![alt](path)
-    const imageRegex = /!\[.*?\]\((\.\/[^)]+)\)/g;
-    const matches = markdownContent.matchAll(imageRegex);
-    return Array.from(matches, m => m[1]);
-  }
-
-  async function deleteRemovedImages(oldContent: string, newContent: string) {
-    const oldImages = extractImagePaths(oldContent);
-    const newImages = extractImagePaths(newContent);
-
-    // Find images that were removed
-    const removedImages = oldImages.filter(img => !newImages.includes(img));
-
-    if (removedImages.length > 0) {
-      try {
-        const { invoke } = await import('@tauri-apps/api/core');
-        for (const imagePath of removedImages) {
-          await invoke('delete_image', {
-            notePath: data.filePath,
-            imagePath
-          });
-          console.log('[Sticker] Deleted image:', imagePath);
-        }
-
-        // Cleanup empty folders
-        await invoke('cleanup_note_images', {
-          notePath: data.filePath
-        });
-      } catch (error) {
-        console.error('[Sticker] Failed to delete images:', error);
-      }
-    }
-  }
-
   function handleContentChange(event: CustomEvent<string>) {
-    const oldContent = content;
+    if (quitting || !loaded) return;
     content = event.detail;
-
-    // Track image deletions
-    deleteRemovedImages(oldContent, content);
-
     saveFile();
   }
 
@@ -200,6 +157,7 @@
   }
 
   async function handleClose() {
+    if (quitting) return;
     try {
       console.log(`[${data.id}] handleClose called`);
       console.log(`[${data.id}] raw content:`, JSON.stringify(content));
@@ -211,6 +169,7 @@
         console.log(`[${data.id}] External file, closing without delete`);
         const { getCurrentWindow } = await import('@tauri-apps/api/window');
         const currentWindow = getCurrentWindow();
+        await noteSaver.flush();
         await currentWindow.close();
         return;
       }
@@ -242,6 +201,8 @@
           return; // User cancelled, don't close
         }
       }
+
+      await noteSaver.cancel();
 
       // Delete the note file
       const { invoke } = await import('@tauri-apps/api/core');
@@ -402,6 +363,7 @@
 
   // 메뉴 이벤트 핸들러
   async function handleMenuEvent(menuId: string) {
+    if (quitting || !loaded) return;
     console.log('Menu event received:', menuId);
 
     // Debounce: 300ms 이내의 중복 이벤트 무시
@@ -515,6 +477,8 @@
     }
   }
 
+  let unlistenQuit: (() => void) | null = null;
+  let unlistenCancelQuit: (() => void) | null = null;
   let unlistenMenu: (() => void) | null = null;
   let unlistenColorSelected: (() => void) | null = null;
   let unlistenCloseNote: (() => void) | null = null;
@@ -538,6 +502,19 @@
 
     console.log(`[${data.id}] Window label: ${windowLabel}`);
     console.log(`[${data.id}] Initial data:`, data);
+
+    unlistenCancelQuit = await listen('cancel-quit', () => { quitting = false; });
+    unlistenQuit = await listen<number>('prepare-quit', async ({ payload: generation }) => {
+      quitting = true;
+      try {
+        await noteSaver.flush();
+        await invoke('note_ready_to_quit', { generation, saved: true });
+      } catch (error) {
+        saveError = `Could not save before quitting: ${String(error)}`;
+        quitting = false;
+        await invoke('note_ready_to_quit', { generation, saved: false });
+      }
+    });
 
     // Tauri 메뉴 이벤트 리스닝 - 윈도우별 이벤트 사용
     unlistenMenu = await listen(`menu_${windowLabel}`, (event) => {
@@ -644,6 +621,8 @@
     window.removeEventListener('keydown', handleKeydown);
     window.removeEventListener('keyup', handleKeyup);
     window.removeEventListener('blur', handleWindowBlur);
+    if (unlistenQuit) unlistenQuit();
+    if (unlistenCancelQuit) unlistenCancelQuit();
     if (unlistenMenu) unlistenMenu();
     if (unlistenColorSelected) unlistenColorSelected();
     if (unlistenCloseNote) unlistenCloseNote();
@@ -655,7 +634,9 @@
   });
 </script>
 
+{#if saveError}<div role="alert">{saveError}</div>{/if}
 <div
+  inert={quitting || !loaded}
   class="sticker"
   style="background-color: {backgroundColor}; color: {textColor};"
   onmousedown={startDrag}

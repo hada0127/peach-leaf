@@ -1,5 +1,6 @@
 <script lang="ts">
   import { marked } from 'marked';
+  import { sanitizeMarkdown } from '../lib/sanitize-markdown.js';
 
   interface Props {
     content: string;
@@ -24,7 +25,7 @@
   $effect(() => {
     if (editorDiv && content !== editorDiv.innerText) {
       isUpdating = true;
-      editorDiv.innerHTML = marked(content, { breaks: true, gfm: true }) as string;
+      editorDiv.innerHTML = sanitizeMarkdown(marked(content, { breaks: true, gfm: true }) as string);
       isUpdating = false;
     }
   });

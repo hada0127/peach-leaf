@@ -20,6 +20,9 @@ pub async fn get_saved_state() -> Result<AppState, String> {
 
 #[tauri::command]
 pub async fn get_window_data(window_label: String) -> Result<Option<StickerData>, String> {
+    if let Some(data) = WINDOW_METADATA.lock().unwrap().get(&window_label).cloned() {
+        return Ok(Some(data));
+    }
     let state = load_app_state()?;
     let window_data = state.windows.into_iter().find(|w| w.id == window_label);
     println!("get_window_data called for '{}': found = {}", window_label, window_data.is_some());
@@ -126,11 +129,14 @@ pub async fn create_sticker_window(
 }
 
 pub fn save_window_state_impl(app: &tauri::AppHandle) -> Result<(), String> {
+    if crate::shutdown::is_exiting() { return Ok(()); }
     println!("Saving window state...");
     let mut windows_data = Vec::new();
 
     // Get metadata
     let metadata = WINDOW_METADATA.lock().unwrap();
+
+    if crate::shutdown::is_exiting() { return Ok(()); }
 
     // Sort windows by label to ensure consistent order
     let webview_windows = app.webview_windows();

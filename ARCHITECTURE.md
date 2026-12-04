@@ -124,7 +124,6 @@ State persistence and file system management.
 - `ensure_notes_dir()`: Creates notes directory if needed
 - `save_app_state()`: Persists window state to JSON
 - `load_app_state()`: Loads window state from JSON
-- `cleanup_orphaned_notes()`: Removes notes not in state
 
 **Storage Location:** `~/.peach-leaf/`
 - `state.json`: Window positions, sizes, colors, modes
@@ -327,7 +326,6 @@ Menu (⌘W) or Close Button
 main.rs::main
   → lib.rs::run
   → state::load_app_state
-  → state::cleanup_orphaned_notes
   → window_manager::restore_window (for each saved window)
   → menu::create_menu
   → menu::setup_menu_handler
@@ -592,10 +590,9 @@ image-{timestamp}.png
   - Mode change
   - Window close
 
-### 3. Orphan File Cleanup
-- Runs on application startup
-- Removes `.md` files not referenced in `state.json`
-- Prevents disk space waste
+### 3. Note Retention
+- Startup does not delete notes absent from window state.
+- Editing image references retains attachment files so Undo can restore them.
 
 ### 4. Mode Switching
 - **Edit Mode**: CodeMirror editor with syntax highlighting

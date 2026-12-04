@@ -64,7 +64,17 @@ fn validate_window_position(
     }
 }
 
-pub fn create_main_window(app: &tauri::AppHandle) -> Result<(), tauri::Error> {
+pub fn create_main_window(app: &tauri::AppHandle) -> Result<(), String> {
+    let path = ensure_notes_dir()?.join("main.md");
+    fs::OpenOptions::new().create(true).append(true).open(&path)
+        .map_err(|e| e.to_string())?;
+    WINDOW_METADATA.lock().unwrap().insert("main".into(), StickerData {
+        id: "main".into(), file_path: path.to_string_lossy().into_owned(),
+        x: 100, y: 100, width: 400, height: 300,
+        background_color: "#FEFCE8".into(), text_color: "#333333".into(),
+        mode: "edit".into(), font_size: 14,
+        monitor_name: None, monitor_position: None, monitor_size: None,
+    });
     let _window = WebviewWindowBuilder::new(
         app,
         "main",
@@ -75,7 +85,8 @@ pub fn create_main_window(app: &tauri::AppHandle) -> Result<(), tauri::Error> {
     .resizable(true)
     .decorations(false)
     .always_on_top(false)
-    .build()?;
+    .build().map_err(|e| e.to_string())?;
+    save_window_state_impl(app)?;
 
     Ok(())
 }
@@ -190,6 +201,7 @@ pub fn restore_window(app: &tauri::AppHandle, sticker_data: StickerData) {
 }
 
 pub fn open_external_file(app: &tauri::AppHandle, file_path: &str) {
+    if crate::shutdown::is_pending() { return; }
     // Generate unique ID
     let timestamp = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -328,6 +340,8 @@ pub fn create_new_note_backend(app: &tauri::AppHandle) {
         eprintln!("Failed to create file: {}", e);
         return;
     }
+
+    WINDOW_METADATA.lock().unwrap().insert(new_id.clone(), sticker_data.clone());
 
     // Create window
     match WebviewWindowBuilder::new(

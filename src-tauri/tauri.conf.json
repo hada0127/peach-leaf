@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "PeachLeaf",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "identifier": "com.peachleaf.app",
   "build": {
     "frontendDist": "../dist/renderer",
@@ -30,13 +30,17 @@
       "icons/icon.icns"
     ],
     "macOS": {
-      "minimumSystemVersion": "10.13",
+      "minimumSystemVersion": "10.15",
       "signingIdentity": null,
-      "entitlements": null
+      "entitlements": null,
+      "hardenedRuntime": true
     },
     "fileAssociations": [
       {
-        "ext": ["md", "markdown"],
+        "ext": [
+          "md",
+          "markdown"
+        ],
         "mimeType": "text/markdown",
         "role": "Editor",
         "description": "Markdown Document"
