@@ -56,11 +56,13 @@ PeachLeaf is a native macOS application that brings the simplicity of sticky not
 
 ## Installation
 
-v1.1.2 is in regression testing for native macOS termination losing pending edits. v1.1.1’s custom Cmd+Q menu passed the native save and failed-save cancellation tests; OS termination through `close-app` did not. Until the fix is verified, use Cmd+Q to quit. See [CHANGELOG](CHANGELOG.md).
+[v1.1.2](https://github.com/hada0127/peach-leaf/releases/tag/v1.1.2) passed native regression tests on Apple Silicon (macOS 27.2.1): pending edits survived immediate OS termination (`close-app`), Cmd+Q, and overlapping native/menu quit requests with two edited notes. Save failures prevented termination and preserved the existing files; retries after restoring write access saved the edits and exited. Menu retries were tested outside the existing 300ms same-menu debounce interval. Two-window content restoration also passed. Both Apple Silicon and Intel apps and DMGs are signed with **Developer ID Application: eunkyu lee (WBL49792F2)**, Apple-notarized and stapled. Strict signature, Gatekeeper and read-only DMG copy/installation checks passed. Eight targeted native QA cases passed; the final ARM app executable hash matches the tested app. See [CHANGELOG](CHANGELOG.md).
+
+The v1.1.1 OS-termination data-loss defect does not affect its tested custom Cmd+Q path. Update to v1.1.2; if staying on v1.1.1, quit with Cmd+Q. Intel hardware execution and logout/shutdown continuation have not been tested.
 
 Version [v1.1.1](https://github.com/hada0127/peach-leaf/releases/tag/v1.1.1) provides Apple Silicon (`aarch64`) and Intel (`x64`) DMGs signed with **Developer ID Application: eunkyu lee (WBL49792F2)**. Both apps and DMGs are Apple-notarized and stapled; strict signature, Gatekeeper and mounted-DMG copy checks passed. Subsequent Apple Silicon native QA passed launch and custom Cmd+Q, but found the OS-termination defect described above. Intel runtime execution and Dock Quit/logout remain unverified. The existing Svelte type check still reports 7 errors; native builds and the JavaScript/Rust regression tests passed.
 
-Download a DMG for your Mac from [Releases](https://github.com/hada0127/peach-leaf/releases). Check the release notes for the architectures offered and the signing/notarization status of that specific version; older releases are not notarized.
+Download a DMG for your Mac from [Releases](https://github.com/hada0127/peach-leaf/releases). Check the release notes for the architectures offered and the signing/notarization status of that specific version; v1.1.0 and earlier releases are not notarized.
 
 1. Choose `aarch64` for Apple Silicon or `x64` for Intel when available.
 2. Open the DMG and drag PeachLeaf into Applications.

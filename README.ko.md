@@ -56,11 +56,13 @@ PeachLeaf는 스티커 노트의 단순함과 마크다운의 강력함을 결�
 
 ## 설치
 
-v1.1.2는 macOS native 종료 시 미저장 입력이 유실되는 문제를 회귀 검증 중입니다. v1.1.1의 사용자 정의 Cmd+Q 메뉴는 실제 저장 및 저장 실패 시 종료 취소 테스트를 통과했지만, `close-app`을 통한 OS 종료는 실패했습니다. 수정 검증 전에는 Cmd+Q로 종료하세요. [CHANGELOG](CHANGELOG.md)를 참고하세요.
+[v1.1.2](https://github.com/hada0127/peach-leaf/releases/tag/v1.1.2)는 Apple Silicon(macOS 27.2.1) 실제 회귀 테스트를 통과했습니다. 미저장 입력 직후 OS 종료(`close-app`), Cmd+Q, 두 노트를 수정한 상태에서 native/메뉴 중복 종료 모두 입력을 보존했습니다. 저장 실패 시 종료를 취소하고 기존 파일을 보존했으며, 쓰기 권한 복구 후 재시도에서 저장·종료했습니다. 메뉴 재시도는 기존 동일 메뉴 300ms debounce 구간 밖에서 검증했습니다. 재실행 시 두 창의 내용 복원도 통과했습니다. Apple Silicon과 Intel 앱·DMG 모두 **Developer ID Application: eunkyu lee (WBL49792F2)** 서명, Apple 공증 및 스테이플을 완료했습니다. 엄격한 서명 검사, Gatekeeper, 읽기 전용 DMG 복사·설치 검증을 통과했습니다. 목적별 native QA 8개가 통과했으며 최종 ARM 앱 실행 파일 해시가 실제 테스트한 앱과 일치합니다. [CHANGELOG](CHANGELOG.md)를 참고하세요.
+
+v1.1.1의 OS 종료 유실 결함은 실제 검증한 사용자 정의 Cmd+Q 경로에서는 발생하지 않았습니다. v1.1.2로 업데이트하세요. v1.1.1을 계속 사용한다면 Cmd+Q로 종료하세요. Intel 실기기 실행과 로그아웃·시스템 종료의 연속 동작은 검증하지 않았습니다.
 
 [v1.1.1](https://github.com/hada0127/peach-leaf/releases/tag/v1.1.1)은 Apple Silicon(`aarch64`)과 Intel(`x64`) DMG를 제공합니다. **Developer ID Application: eunkyu lee (WBL49792F2)**로 서명했으며, 두 앱과 DMG 모두 Apple 공증 및 스테이플을 완료했습니다. 엄격한 서명 검사, Gatekeeper, DMG 마운트 후 복사 검증을 통과했습니다. 이후 Apple Silicon 실제 QA에서 실행과 사용자 정의 Cmd+Q는 통과했지만 위의 OS 종료 결함을 발견했습니다. Intel 실제 실행 및 Dock Quit/로그아웃은 미검증입니다. 기존 Svelte 타입 검사 오류 7개는 남아 있으며, 네이티브 빌드와 JavaScript/Rust 회귀 테스트는 통과했습니다.
 
-[릴리스](https://github.com/hada0127/peach-leaf/releases)에서 Mac에 맞는 DMG를 다운로드하세요. 해당 버전의 릴리스 노트에서 제공 아키텍처와 서명·공증 상태를 확인하세요. 이전 릴리스는 공증되지 않았습니다.
+[릴리스](https://github.com/hada0127/peach-leaf/releases)에서 Mac에 맞는 DMG를 다운로드하세요. 해당 버전의 릴리스 노트에서 제공 아키텍처와 서명·공증 상태를 확인하세요. v1.1.0 및 그 이전 릴리스는 공증되지 않았습니다.
 
 1. 제공되는 파일 중 Apple Silicon은 `aarch64`, Intel은 `x64`를 선택합니다.
 2. DMG를 열고 PeachLeaf를 응용 프로그램 폴더로 드래그합니다.
