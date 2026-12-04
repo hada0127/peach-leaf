@@ -9,11 +9,10 @@ struct QuitRequest {
 }
 
 impl QuitRequest {
-    fn begin(&mut self, labels: impl Iterator<Item = String>) -> Option<u64> {
-        if !self.pending.is_empty() { return None; }
+    fn begin(&mut self, labels: impl Iterator<Item = String>) -> u64 {
         self.generation += 1;
         self.pending = labels.filter(|label| label != "color-picker").collect();
-        Some(self.generation)
+        self.generation
     }
 
     fn acknowledge(&mut self, label: &str, generation: u64, saved: bool) -> Option<bool> {
@@ -39,9 +38,9 @@ pub fn request_quit(app: &tauri::AppHandle) {
     let windows = app.webview_windows();
     let generation = {
         let mut request = REQUEST.lock().unwrap();
-        // Keep one generation for overlapping native and menu Quit requests.
+        // An explicit retry refreshes waiters after a window initializes or closes.
         if is_exiting() { return; }
-        let Some(generation) = request.begin(windows.keys().cloned()) else { return; };
+        let generation = request.begin(windows.keys().cloned());
         generation
     };
     if windows.keys().all(|label| label == "color-picker") {
@@ -103,10 +102,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn overlapping_native_and_menu_quit_keep_all_note_replies() {
+    fn overlapping_native_and_menu_quit_ignore_old_success_and_failure() {
         let mut request = QuitRequest::default();
-        let generation = request.begin(["first", "second", "color-picker"].into_iter().map(str::to_owned)).unwrap();
-        assert_eq!(request.begin(["first".to_owned()].into_iter()), None);
+        let old = request.begin(["first", "second"].into_iter().map(str::to_owned));
+        let generation = request.begin(["first", "second", "color-picker"].into_iter().map(str::to_owned));
+        assert_ne!(old, generation);
+        assert_eq!(request.acknowledge("first", old, true), None);
+        assert_eq!(request.acknowledge("second", old, false), None);
         assert_eq!(request.acknowledge("first", generation, true), Some(false));
         assert_eq!(request.acknowledge("first", generation, true), None);
         assert_eq!(request.acknowledge("color-picker", generation, true), None);
@@ -116,11 +118,11 @@ mod tests {
     #[test]
     fn failed_save_cancels_all_replies_and_retry_uses_new_generation() {
         let mut request = QuitRequest::default();
-        let first = request.begin(["one", "two"].into_iter().map(str::to_owned)).unwrap();
+        let first = request.begin(["one", "two"].into_iter().map(str::to_owned));
         assert_eq!(request.acknowledge("one", first, false), Some(false));
         assert!(request.pending.is_empty());
         assert_eq!(request.acknowledge("two", first, true), None);
-        let retry = request.begin(["one", "two"].into_iter().map(str::to_owned)).unwrap();
+        let retry = request.begin(["one", "two"].into_iter().map(str::to_owned));
         assert_ne!(first, retry);
         assert_eq!(request.acknowledge("two", first, true), None);
         assert_eq!(request.acknowledge("one", retry, true), Some(false));
@@ -130,9 +132,23 @@ mod tests {
     #[test]
     fn no_notes_or_only_color_picker_has_no_save_waiters() {
         let mut request = QuitRequest::default();
-        assert!(request.begin(["color-picker".to_owned()].into_iter()).is_some());
+        request.begin(["color-picker".to_owned()].into_iter());
         assert!(request.pending.is_empty());
-        assert!(request.begin(std::iter::empty()).is_some());
+        request.begin(std::iter::empty());
         assert!(request.pending.is_empty());
     }
+    #[test]
+    fn retry_recovers_missed_delivery_and_destroyed_window() {
+        let mut request = QuitRequest::default();
+        let missed = request.begin(["initializing", "closing"].into_iter().map(str::to_owned));
+        // Neither window replied. On retry, the first is ready and the second is gone.
+        let retry = request.begin(["initializing".to_owned()].into_iter());
+        assert_eq!(request.acknowledge("closing", missed, true), None);
+        assert_eq!(request.acknowledge("initializing", retry, true), Some(true));
+        // A retry after the last window disappeared must not retain an abandoned waiter.
+        request.begin(["last".to_owned()].into_iter());
+        request.begin(std::iter::empty());
+        assert!(request.pending.is_empty());
+    }
+
 }
