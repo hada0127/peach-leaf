@@ -7,6 +7,8 @@ mod state;
 mod commands;
 mod menu;
 mod shutdown;
+#[cfg(target_os = "macos")]
+mod native_termination;
 mod window_manager;
 
 // Re-export for external use if needed
@@ -37,6 +39,9 @@ pub fn run() {
             commands::image::read_image_as_data_url
         ])
         .setup(|app| {
+            #[cfg(target_os = "macos")]
+            native_termination::install(app.handle())?;
+
             // Create menu
             let menu = menu::create_menu(app)?;
             app.set_menu(menu)?;

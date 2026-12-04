@@ -56,6 +56,8 @@ PeachLeaf는 스티커 노트의 단순함과 마크다운의 강력함을 결�
 
 ## 설치
 
+v1.1.2는 macOS native 종료 시 미저장 입력이 유실되는 문제를 회귀 검증 중입니다. v1.1.1의 사용자 정의 Cmd+Q 메뉴는 실제 저장 및 저장 실패 시 종료 취소 테스트를 통과했지만, `close-app`을 통한 OS 종료는 실패했습니다. 수정 검증 전에는 Cmd+Q로 종료하세요. [CHANGELOG](CHANGELOG.md)를 참고하세요.
+
 [v1.1.1](https://github.com/hada0127/peach-leaf/releases/tag/v1.1.1)은 Apple Silicon(`aarch64`)과 Intel(`x64`) DMG를 제공합니다. **Developer ID Application: eunkyu lee (WBL49792F2)**로 서명했으며, 두 앱과 DMG 모두 Apple 공증 및 스테이플을 완료했습니다. 엄격한 서명 검사, Gatekeeper, DMG 마운트 후 복사 검증을 통과했습니다. 네이티브 GUI 실행은 검증하지 않았습니다. 기존 Svelte 타입 검사 오류 7개는 남아 있으며, 네이티브 빌드와 JavaScript/Rust 회귀 테스트는 통과했습니다.
 
 [릴리스](https://github.com/hada0127/peach-leaf/releases)에서 Mac에 맞는 DMG를 다운로드하세요. 해당 버전의 릴리스 노트에서 제공 아키텍처와 서명·공증 상태를 확인하세요. 이전 릴리스는 공증되지 않았습니다.

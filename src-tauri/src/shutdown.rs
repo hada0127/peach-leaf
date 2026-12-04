@@ -8,6 +8,21 @@ struct QuitRequest {
     pending: HashSet<String>,
 }
 
+impl QuitRequest {
+    fn begin(&mut self, labels: impl Iterator<Item = String>) -> Option<u64> {
+        if !self.pending.is_empty() { return None; }
+        self.generation += 1;
+        self.pending = labels.filter(|label| label != "color-picker").collect();
+        Some(self.generation)
+    }
+
+    fn acknowledge(&mut self, label: &str, generation: u64, saved: bool) -> Option<bool> {
+        if generation != self.generation || !self.pending.remove(label) { return None; }
+        if !saved { self.pending.clear(); }
+        Some(saved && self.pending.is_empty())
+    }
+}
+
 static REQUEST: once_cell::sync::Lazy<Mutex<QuitRequest>> =
     once_cell::sync::Lazy::new(|| Mutex::new(QuitRequest::default()));
 static EXITING: AtomicBool = AtomicBool::new(false);
@@ -24,10 +39,10 @@ pub fn request_quit(app: &tauri::AppHandle) {
     let windows = app.webview_windows();
     let generation = {
         let mut request = REQUEST.lock().unwrap();
-        request.generation += 1;
-        request.pending = windows.keys().filter(|label| label.as_str() != "color-picker")
-            .cloned().collect();
-        request.generation
+        // Keep one generation for overlapping native and menu Quit requests.
+        if is_exiting() { return; }
+        let Some(generation) = request.begin(windows.keys().cloned()) else { return; };
+        generation
     };
     if windows.keys().all(|label| label == "color-picker") {
         if let Err(error) = finish_quit(app) {
@@ -67,10 +82,10 @@ pub fn note_ready_to_quit(
 ) -> Result<(), String> {
     let complete = {
         let mut request = REQUEST.lock().unwrap();
-        if generation != request.generation || !request.pending.remove(window.label()) {
+        let Some(complete) = request.acknowledge(window.label(), generation, saved) else {
             return Ok(());
-        }
-        saved && request.pending.is_empty()
+        };
+        complete
     };
     if !saved {
         cancel_quit(&app);
@@ -81,4 +96,43 @@ pub fn note_ready_to_quit(
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn overlapping_native_and_menu_quit_keep_all_note_replies() {
+        let mut request = QuitRequest::default();
+        let generation = request.begin(["first", "second", "color-picker"].into_iter().map(str::to_owned)).unwrap();
+        assert_eq!(request.begin(["first".to_owned()].into_iter()), None);
+        assert_eq!(request.acknowledge("first", generation, true), Some(false));
+        assert_eq!(request.acknowledge("first", generation, true), None);
+        assert_eq!(request.acknowledge("color-picker", generation, true), None);
+        assert_eq!(request.acknowledge("second", generation, true), Some(true));
+    }
+
+    #[test]
+    fn failed_save_cancels_all_replies_and_retry_uses_new_generation() {
+        let mut request = QuitRequest::default();
+        let first = request.begin(["one", "two"].into_iter().map(str::to_owned)).unwrap();
+        assert_eq!(request.acknowledge("one", first, false), Some(false));
+        assert!(request.pending.is_empty());
+        assert_eq!(request.acknowledge("two", first, true), None);
+        let retry = request.begin(["one", "two"].into_iter().map(str::to_owned)).unwrap();
+        assert_ne!(first, retry);
+        assert_eq!(request.acknowledge("two", first, true), None);
+        assert_eq!(request.acknowledge("one", retry, true), Some(false));
+        assert_eq!(request.acknowledge("two", retry, true), Some(true));
+    }
+
+    #[test]
+    fn no_notes_or_only_color_picker_has_no_save_waiters() {
+        let mut request = QuitRequest::default();
+        assert!(request.begin(["color-picker".to_owned()].into_iter()).is_some());
+        assert!(request.pending.is_empty());
+        assert!(request.begin(std::iter::empty()).is_some());
+        assert!(request.pending.is_empty());
+    }
 }

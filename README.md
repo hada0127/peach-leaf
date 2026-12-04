@@ -56,6 +56,8 @@ PeachLeaf is a native macOS application that brings the simplicity of sticky not
 
 ## Installation
 
+v1.1.2 is in regression testing for native macOS termination losing pending edits. v1.1.1’s custom Cmd+Q menu passed the native save and failed-save cancellation tests; OS termination through `close-app` did not. Until the fix is verified, use Cmd+Q to quit. See [CHANGELOG](CHANGELOG.md).
+
 Version [v1.1.1](https://github.com/hada0127/peach-leaf/releases/tag/v1.1.1) provides Apple Silicon (`aarch64`) and Intel (`x64`) DMGs signed with **Developer ID Application: eunkyu lee (WBL49792F2)**. Both apps and DMGs are Apple-notarized and stapled; strict signature, Gatekeeper and mounted-DMG copy checks passed. Native GUI launch has not been tested. The existing Svelte type check still reports 7 errors; native builds and the JavaScript/Rust regression tests passed.
 
 Download a DMG for your Mac from [Releases](https://github.com/hada0127/peach-leaf/releases). Check the release notes for the architectures offered and the signing/notarization status of that specific version; older releases are not notarized.
