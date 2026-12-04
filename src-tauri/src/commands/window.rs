@@ -10,7 +10,12 @@ pub static WINDOW_METADATA: once_cell::sync::Lazy<Arc<Mutex<HashMap<String, Stic
 
 #[tauri::command]
 pub async fn save_window_state(app: tauri::AppHandle) -> Result<(), String> {
-    save_window_state_impl(&app)
+    let (sender, receiver) = std::sync::mpsc::channel();
+    let handle = app.clone();
+    app.run_on_main_thread(move || {
+        let _ = sender.send(save_window_state_impl(&handle));
+    }).map_err(|error| error.to_string())?;
+    receiver.recv().map_err(|error| error.to_string())?
 }
 
 #[tauri::command]
@@ -36,7 +41,7 @@ pub async fn on_window_focus(window_label: String) -> Result<(), String> {
     println!("on_window_focus called for '{}'", window_label);
 
     // Get window metadata to update menu checks
-    let metadata = WINDOW_METADATA.lock().unwrap();
+    let metadata = WINDOW_METADATA.lock().unwrap().clone();
     if let Some(data) = metadata.get(&window_label) {
         println!("Updating font menu checks for window {} with font_size={}", window_label, data.font_size);
         update_font_menu_checks(data.font_size);
@@ -134,7 +139,7 @@ pub fn save_window_state_impl(app: &tauri::AppHandle) -> Result<(), String> {
     let mut windows_data = Vec::new();
 
     // Get metadata
-    let metadata = WINDOW_METADATA.lock().unwrap();
+    let metadata = WINDOW_METADATA.lock().unwrap().clone();
 
     if crate::shutdown::is_exiting() { return Ok(()); }
 

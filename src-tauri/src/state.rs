@@ -28,7 +28,7 @@ pub fn save_app_state(windows: Vec<StickerData>) -> Result<(), String> {
         fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     }
 
-    fs::write(&state_path, json).map_err(|e| e.to_string())?;
+    crate::atomic_file::write_atomic(&state_path, json.as_bytes()).map_err(|e| e.to_string())?;
     println!("App state saved to: {:?}", state_path);
     Ok(())
 }

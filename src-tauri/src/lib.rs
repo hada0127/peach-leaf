@@ -2,6 +2,7 @@ use tauri::{Manager, RunEvent};
 
 // Module declarations
 mod models;
+mod atomic_file;
 mod state;
 mod commands;
 mod menu;

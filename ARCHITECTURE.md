@@ -290,8 +290,9 @@ Menu (⌘N)
 User types in MarkdownEditor
   → handleContentChange event
   → Sticker.svelte::saveFile (debounced 500ms)
-  → commands::write_file
-  → state.rs::save_app_state
+  → commands::write_file (atomic note replacement)
+
+Quit: flush pending note writes → save window state → exit
 ```
 
 ### 3. Color Change

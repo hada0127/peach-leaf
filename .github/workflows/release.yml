@@ -40,6 +40,9 @@ jobs:
         run: node --test scripts/release-regressions.test.js
       - name: Build app for signing on the release Mac
         run: npm run build -- --target ${{ matrix.target }} --bundles app --no-sign -- --locked
+      - name: Test atomic persistence
+        working-directory: src-tauri
+        run: cargo test --release --locked --lib atomic_file::tests --target ${{ matrix.target }} -- --test-threads=4
       - name: Package app preserving permissions and symlinks
         run: |
           /usr/bin/ditto -c -k --sequesterRsrc --keepParent \

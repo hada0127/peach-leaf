@@ -290,8 +290,9 @@ App.svelte
 사용자가 MarkdownEditor에서 입력
   → handleContentChange 이벤트
   → Sticker.svelte::saveFile (500ms 디바운스)
-  → commands::write_file
-  → state.rs::save_app_state
+  → commands::write_file (atomic note replacement)
+
+Quit: flush pending note writes → save window state → exit
 ```
 
 ### 3. 색상 변경

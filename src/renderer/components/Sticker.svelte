@@ -290,6 +290,7 @@
 
   // 다른 이름으로 저장
   async function handleSaveAs() {
+    if (!loaded || quitting) return;
     console.log('[Sticker] handleSaveAs called');
     try {
       const { save } = await import('@tauri-apps/plugin-dialog');

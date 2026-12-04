@@ -15,7 +15,7 @@ pub async fn read_file(file_path: String) -> Result<String, String> {
 
 #[tauri::command]
 pub async fn write_file(file_path: String, content: String) -> Result<(), String> {
-    fs::write(&file_path, content)
+    crate::atomic_file::write_atomic(std::path::Path::new(&file_path), content.as_bytes())
         .map_err(|e| e.to_string())
 }
 

@@ -7,6 +7,7 @@ use std::time::{Duration, Instant};
 pub static FONT_MENU_ITEMS: once_cell::sync::Lazy<Arc<Mutex<Option<FontMenuItems>>>> =
     once_cell::sync::Lazy::new(|| Arc::new(Mutex::new(None)));
 
+#[derive(Clone)]
 pub struct FontMenuItems {
     pub small: CheckMenuItem<tauri::Wry>,
     pub medium: CheckMenuItem<tauri::Wry>,
@@ -115,7 +116,8 @@ pub fn create_menu(app: &tauri::App) -> Result<Menu<tauri::Wry>, tauri::Error> {
 
 /// Update font menu checks based on font size
 pub fn update_font_menu_checks(font_size: u32) {
-    if let Some(ref items) = *FONT_MENU_ITEMS.lock().unwrap() {
+    let items = FONT_MENU_ITEMS.lock().unwrap().clone();
+    if let Some(items) = items {
         let _ = items.small.set_checked(font_size == 12);
         let _ = items.medium.set_checked(font_size == 14);
         let _ = items.large.set_checked(font_size == 16);
